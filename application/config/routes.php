@@ -57,3 +57,9 @@ $route['profil'] = 'pelanggan_controller/profil';
 #ecom
 $route['produk'] = 'Produk_controller/detail';
 $route['produk/(:num)'] = 'Produk_controller/detail/$1';
+
+#keranjang
+$route['keranjang'] = 'keranjang_controller/index';
+$route['keranjang/tambah'] = 'keranjang_controller/tambah';
+$route['keranjang/ubah'] = 'keranjang_controller/ubah_keranjang';
+$route['keranjang/hapus'] = 'keranjang_controller/hapus_produk_keranjang';
