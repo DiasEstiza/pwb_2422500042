@@ -34,8 +34,6 @@ $route['administrator/produk/tambah'] = 'administrator/Produk_controller/tambah_
 $route['administrator/produk/ubah/(:num)'] = 'administrator/Produk_controller/ubah_produk/$1';
 $route['administrator/produk/hapus/(:num)'] = 'administrator/Produk_controller/hapus_produk/$1';
 
-
-
 // Alias route produk
 $route['administrator/produk'] = 'administrator/Produk_controller/index';
 $route['admin/produk/tambah'] = 'administrator/Produk_controller/tambah_produk';
@@ -58,8 +56,12 @@ $route['profil'] = 'pelanggan_controller/profil';
 $route['produk'] = 'Produk_controller/detail';
 $route['produk/(:num)'] = 'Produk_controller/detail/$1';
 
-#keranjang
+#Keranjang
 $route['keranjang'] = 'keranjang_controller/index';
 $route['keranjang/tambah'] = 'keranjang_controller/tambah';
 $route['keranjang/ubah'] = 'keranjang_controller/ubah_keranjang';
 $route['keranjang/hapus'] = 'keranjang_controller/hapus_produk_keranjang';
+
+#Pesanan
+$route['pesanan'] = 'pesanan_controller/index';
+$route['pesanan/tambah'] = 'pesanan_controller/tambah_pesanan';

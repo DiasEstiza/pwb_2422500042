@@ -1,286 +1,61 @@
-
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
-class Keranjang_produk_model extends CI_Controller
+class Keranjang_produk_model extends CI_Model
 {
-    public function __construct()
-    {
-        parent::__construct();
-        $this->load->model('keranjang_model');
-        $this->load->model('keranjang_produk_model');
-        $this->load->model('produk_model');
-        $this->load->model('produk_gambar_model');
+    private $_table = "keranjang_produk";
 
-        if (!$this->session->has_userdata('pelanggan_login')) {
-            redirect('login');
-            die;
-        }
+    // Ambil semua data keranjang_produk
+    public function get_all()
+    {
+        $query = $this->db->get($this->_table);
+        return $query->result_array();
     }
 
-    public function index()
+    public function get_by_produk_keranjang($keranjang_id, $produk_id)
     {
-        $id_pelanggan = $this->session->userdata('id');
-        $keranjang = $this->keranjang_model->get_by_pelanggan($id_pelanggan);
-
-        if ($keranjang) {
-            // jika ada keranjang, ambil data produk dari keranjang produk berdasarkan id_keranjang.
-            $id_keranjang = $keranjang[0]['id_keranjang'];
-            $keranjang_produk = $this->keranjang_produk_model->get_by_keranjang($id_keranjang);
-            // jika ada produk di keranjang, ambil data produk berdasarkan id produk.
-            $produk = [];
-            foreach ($keranjang_produk as $item) {
-                $produk_data = $this->produk_model->get_by_id($item['id_produk']);
-                if ($produk_data) {
-                    $produk_data['id_keranjang_produk'] = $item['id_keranjang_produk'];
-                    $produk_data['jumlah'] = $item['jumlah'];
-                    $produk_data['gambar'] = $this->produk_gambar_model->get_by_id_produk($item['id_produk']);
-
-                    $produk[] = $produk_data;
-                }
-            }
-
-            // masukan ke $data
-            // tambahkan juga total harga produk
-            $total = 0;
-            foreach ($produk as $item) {
-                $total += $item['harga'] * $item['jumlah'];
-            }
-            $data['total'] = $total;
-            $data['id_keranjang'] = $keranjang[0]['id_keranjang'];
-
-            $data['produk'] = $produk;
-            $this->load->view('ecom/template/header');
-            $this->load->view('ecom/keranjang', $data);
-            $this->load->view('ecom/template/footer');
-
-        } else {
-            echo "keranjang kosong";
-            $this->session->set_flashdata('message', '
-                <div class="alert alert-danger d-flex align-items-center alert-dismissible fade show"
-                    role="alert">
-                    <svg class="bi flex-shrink-0 me-2" width="24" height="24" role="img"
-                        aria-label="Danger">
-                        <use xlink:href="#exclamation-triangle-fill" />
-                    </svg>
-                    <div>
-                        Keranjang kosong!!
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"
-                        aria-label="Close"></button>
-                </div>
-            ');
-            redirect(base_url());
-        }
+        return $this->db->get_where('keranjang_produk', [
+            'keranjang_id' => $keranjang_id,
+            'produk_id' => $produk_id
+        ])->row_array();
     }
 
-    public function tambah()
+    // Tambah data keranjang_produk
+    public function tambah($data)
     {
-        $this->form_validation->set_rules('id_produk', 'ID produk', 'required');
-        $this->form_validation->set_rules('jumlah', 'Jumlah', 'required');
-        if ($this->form_validation->run() !== FALSE) {
-            $this->__tambah_produk_keranjang();
-        } else {
-            redirect(base_url());
-        }
+        $this->db->insert($this->_table, $data);
+        return ($this->db->affected_rows() != 1) ? false : true;
     }
 
-    private function __tambah_produk_keranjang()
+    // Ambil data berdasarkan id_keranjang_produk
+    public function get_by_id($id)
     {
-        $id_produk = $this->input->post('id_produk');
-        $jumlah = $this->input->post('jumlah');
-        $id_pelanggan = $this->session->userdata('id');
-
-        $produk = $this->produk_model->get_by_id($id_produk);
-        if (!$produk || $produk['stok'] < $jumlah) {
-            $this->session->set_flashdata('message', '
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    Stok produk tidak cukup!
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"
-                        aria-label="Close"></button>
-                </div>
-            ');
-            redirect(base_url());
-            return;
-        }
-
-        $keranjang = $this->keranjang_model->get_by_pelanggan($id_pelanggan);
-
-        if (!$keranjang) {
-            $this->db->insert('keranjang', [
-                'id_pelanggan' => $id_pelanggan,
-                'total' => 0
-            ]);
-            $id_keranjang = $this->db->insert_id();
-        } else {
-            $id_keranjang = $keranjang[0]['id_keranjang'];
-        }
-
-        $produk_di_keranjang = $this->keranjang_produk_model->get_by_produk_keranjang($id_keranjang, $id_produk);
-
-        if ($produk_di_keranjang) {
-            $jumlah_baru = $produk_di_keranjang['jumlah'] + $jumlah;
-            $this->keranjang_produk_model->ubah(['jumlah' => $jumlah_baru], $produk_di_keranjang['id_keranjang_produk']);
-        } else {
-            $this->keranjang_produk_model->tambah([
-                'id_keranjang' => $id_keranjang,
-                'id_produk' => $id_produk,
-                'jumlah' => $jumlah
-            ]);
-        }
-
-        $keranjang_produk = $this->keranjang_produk_model->get_by_keranjang($id_keranjang);
-        $total = 0;
-        foreach ($keranjang_produk as $item) {
-            $produk_data = $this->produk_model->get_by_id($item['id_produk']);
-            if ($produk_data) {
-                $total += $produk_data['harga'] * $item['jumlah'];
-            }
-        }
-
-        $this->keranjang_model->ubah(['total' => $total], $id_keranjang);
-
-        $this->session->set_flashdata('message', '
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                Produk berhasil ditambahkan ke keranjang!
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        ');
-        redirect(base_url("keranjang"));
+        $this->db->where('id_keranjang_produk', $id);
+        $query = $this->db->get($this->_table);
+        return $query->row_array();
     }
 
-    public function ubah_keranjang()
+    // Ambil data berdasarkan keranjang_id
+    public function get_by_keranjang($keranjang_id)
     {
-        $this->form_validation->set_rules('id_produk', 'ID produk', 'required');
-        $this->form_validation->set_rules('jumlah', 'Jumlah', 'required');
-        $this->form_validation->set_rules('id_keranjang_produk', 'ID keranjang', 'required');
-        if ($this->form_validation->run() !== FALSE) {
-            $this->__ubah_produk_keranjang();
-        } else {
-            redirect(base_url('keranjang'));
-        }
+        $this->db->where('keranjang_id', $keranjang_id);
+        $query = $this->db->get($this->_table);
+        return $query->result_array();
     }
 
-    private function __ubah_produk_keranjang()
+    // Update data keranjang_produk
+    public function ubah($data, $id_keranjang_produk)
     {
-        echo 'ubah produk keranjang';
-        $id_produk = $this->input->post('id_produk');
-        $jumlah = $this->input->post('jumlah');
-        $id_keranjang_produk = $this->input->post('id_keranjang_produk');
-        // cek dulu apakah benar produk ini ada di keranjang
-        $keranjang_produk = $this->keranjang_produk_model->get_by_id($id_keranjang_produk);
-        // var_dump($keranjang_produk); die;
-        if (!$keranjang_produk) {
-            $this->session->set_flashdata('message', '
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    Produk tidak ada di keranjang!
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"
-                        aria-label="Close"></button>
-                </div>
-            ');
-            redirect(base_url('keranjang'));
-            return;
-        }
+        $this->db->where('id_keranjang_produk', $id_keranjang_produk);
+        $this->db->update($this->_table, $data);
 
-        // cek stok produk
-        $produk = $this->produk_model->get_by_id($id_produk);
-        if (!$produk || $produk['stok'] < $jumlah) {
-            $this->session->set_flashdata('message', '
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    Stok produk tidak cukup!
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"
-                        aria-label="Close"></button>
-                </div>
-            ');
-            redirect(base_url('keranjang'));
-            return;
-        }
-
-        // ubah jumlah produk di keranjang berdasarkan id keranjang dan id produk
-        $this->keranjang_produk_model->ubah(['jumlah' => $jumlah], $id_keranjang_produk);
-        // hitung total harga produk di keranjang
-        $id_keranjang = $keranjang_produk['id_keranjang'];
-        $keranjang_produk = $this->keranjang_produk_model->get_by_keranjang($id_keranjang);
-        $total = 0;
-        foreach ($keranjang_produk as $item) {
-            $produk_data = $this->produk_model->get_by_id($item['id_produk']);
-            if ($produk_data) {
-                $total += $produk_data['harga'] * $item['jumlah'];
-            }
-        }
-        // ubah total harga di keranjang
-        $this->keranjang_model->ubah(['total' => $total], $id_keranjang);
-        $this->session->set_flashdata('message', '
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                Produk berhasil diubah di keranjang!
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        ');
-        redirect(base_url('keranjang'));
+        return ($this->db->affected_rows() != 1) ? false : true;
     }
 
-    public function hapus_produk_keranjang()
+    // Hapus data keranjang_produk
+    public function hapus($id)
     {
-        $this->form_validation->set_rules('id_keranjang_produk', 'ID keranjang produk', 'required');
-        if ($this->form_validation->run() !== FALSE) {
-            $this->__hapus_produk_keranjang();
-        } else {
-            redirect(base_url('keranjang'));
-        }
-    }
-
-    private function __hapus_produk_keranjang()
-    {
-        $id_keranjang_produk = $this->input->post('id_keranjang_produk');
-        // cek dulu apakah benar produk ini ada di keranjang
-        $keranjang_produk = $this->keranjang_produk_model->get_by_id($id_keranjang_produk);
-        if (!$keranjang_produk) {
-            $this->session->set_flashdata('message', '
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    Produk tidak ada di keranjang!
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"
-                        aria-label="Close"></button>
-                </div>
-            ');
-            redirect(base_url('keranjang'));
-            return;
-        }
-
-        // hapus produk dari keranjang berdasarkan id keranjang produk
-        $this->keranjang_produk_model->hapus($id_keranjang_produk);
-        // hitung total harga produk di keranjang
-        $id_keranjang = $keranjang_produk['id_keranjang'];
-        $keranjang_produk = $this->keranjang_produk_model->get_by_keranjang($id_keranjang);
-        // jika tidak ada produk di keranjang, ambil keranjang produk berdasarkan id keranjang
-        if (empty($keranjang_produk)) {
-            $this->keranjang_model->hapus($id_keranjang);
-            $this->session->set_flashdata('message', '
-                <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    Keranjang kosong!
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"
-                        aria-label="Close"></button>
-                </div>
-            ');
-            redirect(base_url('keranjang'));
-            return;
-        }
-
-        $total = 0;
-        foreach ($keranjang_produk as $item) {
-            $produk_data = $this->produk_model->get_by_id($item['id_produk']);
-            if ($produk_data) {
-                $total += $produk_data['harga'] * $item['jumlah'];
-            }
-        }
-
-        // ubah total harga di keranjang
-        $this->keranjang_model->ubah(['total' => $total], $id_keranjang);
-        $this->session->set_flashdata('message', '
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                Produk berhasil dihapus dari keranjang!
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        ');
-        redirect(base_url('keranjang'));
+        $this->db->delete($this->_table, array('id_keranjang_produk' => $id));
+        return ($this->db->affected_rows() != 1) ? false : true;
     }
 }
